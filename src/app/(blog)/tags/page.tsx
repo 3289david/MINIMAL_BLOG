@@ -30,6 +30,7 @@ export default async function TagsPage() {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
   return (
+    <>
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '48px 24px 64px' }}>
       <h1
         style={{
@@ -99,5 +100,6 @@ export default async function TagsPage() {
         box-shadow: var(--shadow-2);
       }
     `}</style>
+    </>
   );
 }

@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /* ============================================================
-   MINIMAL BLOG — Global Styles
-   Design system adapted from DESIGN.md (Stripe-inspired)
-   Primary: Inter 300 / negative tracking / Ink navy text
+   INKLET — Global Styles
+   Mobile-first, App-like design
+   Primary: Inter 300 / negative tracking / Ink navy
    ============================================================ */
 
 @layer base {
@@ -32,6 +32,9 @@
     /* Shadows */
     --shadow-1: rgba(0, 55, 112, 0.08) 0 1px 3px;
     --shadow-2: rgba(0, 55, 112, 0.08) 0 8px 24px, rgba(0, 55, 112, 0.04) 0 2px 6px;
+
+    /* Mobile nav height */
+    --mobile-nav-height: 52px;
   }
 
   * {
@@ -58,6 +61,8 @@
     background: var(--color-canvas);
     font-feature-settings: "ss01", "cv01";
     font-optical-sizing: auto;
+    /* Extra padding at bottom for mobile nav */
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -66,8 +71,8 @@
     line-height: 1.15;
   }
 
-  h1 { font-size: 2.5rem;   letter-spacing: -0.04em; }
-  h2 { font-size: 1.75rem;  letter-spacing: -0.03em; }
+  h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); letter-spacing: -0.04em; }
+  h2 { font-size: clamp(1.375rem, 4vw, 1.75rem);  letter-spacing: -0.03em; }
   h3 { font-size: 1.375rem; letter-spacing: -0.024em; }
   h4 { font-size: 1.125rem; letter-spacing: -0.02em; }
 
@@ -97,6 +102,40 @@
 }
 
 /* ============================================================
+   RESPONSIVE — Desktop vs Mobile nav
+   On desktop: show desktop-nav, hide mobile-nav + bottom-nav
+   On mobile: show mobile-nav, hide desktop-nav
+   ============================================================ */
+
+.desktop-nav {
+  display: flex;
+}
+
+.mobile-nav {
+  display: none;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .desktop-nav {
+    display: none !important;
+  }
+  .mobile-nav {
+    display: flex !important;
+  }
+  .mobile-bottom-nav {
+    display: flex !important;
+  }
+
+  body {
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 8px) + 8px);
+  }
+}
+
+/* ============================================================
    PROSE — blog post content
    ============================================================ */
 
@@ -107,8 +146,8 @@
   max-width: 68ch;
 }
 
-.prose h1 { font-size: 2rem;   letter-spacing: -0.04em; margin: 2.5rem 0 1rem; }
-.prose h2 { font-size: 1.5rem; letter-spacing: -0.03em; margin: 2rem 0 0.75rem; border-bottom: 1px solid var(--color-hairline); padding-bottom: 0.5rem; }
+.prose h1 { font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -0.04em; margin: 2.5rem 0 1rem; }
+.prose h2 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.03em; margin: 2rem 0 0.75rem; border-bottom: 1px solid var(--color-hairline); padding-bottom: 0.5rem; }
 .prose h3 { font-size: 1.2rem; letter-spacing: -0.02em; margin: 1.5rem 0 0.5rem; }
 .prose h4 { font-size: 1rem;   letter-spacing: -0.01em; margin: 1.25rem 0 0.4rem; }
 .prose p  { margin-bottom: 1.4rem; }
@@ -136,6 +175,7 @@
   padding: 1.25rem 1.5rem;
   overflow-x: auto;
   margin: 1.5rem 0;
+  -webkit-overflow-scrolling: touch;
 }
 .prose pre code {
   font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
@@ -153,11 +193,15 @@
 }
 .prose a:hover { text-decoration-color: var(--color-primary); }
 .prose hr { border: none; border-top: 1px solid var(--color-hairline); margin: 2.5rem 0; }
-.prose table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9rem; font-feature-settings: "tnum"; }
+.prose table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9rem; font-feature-settings: "tnum"; overflow-x: auto; display: block; }
 .prose th, .prose td { padding: 0.6rem 1rem; border: 1px solid var(--color-hairline); text-align: left; }
 .prose th { background: var(--color-canvas-soft); font-weight: 400; }
-.prose img { max-width: 100%; border-radius: 8px; margin: 1.5rem 0; }
+.prose img { max-width: 100%; border-radius: 8px; margin: 1.5rem 0; height: auto; }
 .prose strong { font-weight: 500; }
+
+@media (max-width: 640px) {
+  .prose { font-size: 16px; }
+}
 
 /* ============================================================
    COMPONENTS
@@ -179,11 +223,13 @@
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
   white-space: nowrap;
-  min-height: 40px;
+  min-height: 44px;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .btn-primary:hover  { background: var(--color-primary-deep); color: var(--color-on-primary); }
-.btn-primary:active { background: var(--color-primary-press); transform: scale(0.98); }
+.btn-primary:active { background: var(--color-primary-press); transform: scale(0.97); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-secondary {
@@ -202,8 +248,10 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
   white-space: nowrap;
-  min-height: 40px;
+  min-height: 44px;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .btn-secondary:hover { background: var(--color-primary); color: var(--color-on-primary); }
 .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -223,8 +271,10 @@
   border: 1px solid transparent;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-  min-height: 40px;
+  min-height: 44px;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .btn-ghost:hover {
   background: var(--color-canvas-soft);
@@ -256,7 +306,7 @@
   background: var(--color-canvas);
   border: 1px solid var(--color-hairline);
   border-radius: 12px;
-  padding: 32px;
+  padding: 24px;
   box-shadow: var(--shadow-1);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -270,14 +320,16 @@
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px; /* 16px prevents iOS zoom */
   font-weight: 300;
-  padding: 8px 12px;
-  border-radius: 6px;
+  padding: 10px 14px;
+  border-radius: 10px;
   border: 1px solid var(--color-hairline-input);
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
   outline: none;
-  min-height: 40px;
+  min-height: 44px;
+  appearance: none;
+  -webkit-appearance: none;
 }
 .input:focus {
   border-color: var(--color-primary);
@@ -294,7 +346,7 @@
   border: none;
   outline: none;
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 1.875rem;
+  font-size: clamp(1.5rem, 5vw, 1.875rem);
   font-weight: 300;
   letter-spacing: -0.04em;
   color: var(--color-ink);
@@ -303,6 +355,7 @@
   resize: none;
   line-height: 1.25;
   overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 .editor-title::placeholder { color: var(--color-hairline-input); }
 
@@ -319,6 +372,7 @@
   padding: 0;
   resize: none;
   min-height: 60vh;
+  -webkit-tap-highlight-color: transparent;
 }
 .editor-content::placeholder { color: var(--color-ink-mute); }
 
@@ -331,6 +385,7 @@
 }
 .save-indicator.saving { color: var(--color-primary); }
 .save-indicator.saved  { color: #16a34a; }
+.save-indicator.error  { color: #dc2626; }
 
 /* ============================================================
    ANIMATIONS
@@ -358,6 +413,11 @@
   to   { transform: translateY(0); }
 }
 
+@keyframes slideUpBanner {
+  from { opacity: 0; transform: translateX(-50%) translateY(20px) scale(0.95); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
 /* ============================================================
    DARK MODE
    ============================================================ */
@@ -377,19 +437,6 @@
     --shadow-1: rgba(0, 0, 0, 0.3) 0 1px 3px;
     --shadow-2: rgba(0, 0, 0, 0.4) 0 8px 24px, rgba(0, 0, 0, 0.2) 0 2px 6px;
   }
-}
-
-/* ============================================================
-   RESPONSIVE
-   ============================================================ */
-
-@media (max-width: 768px) {
-  h1 { font-size: 1.75rem; }
-  h2 { font-size: 1.375rem; }
-  .prose { font-size: 16px; }
-  .prose h1 { font-size: 1.625rem; }
-  .prose h2 { font-size: 1.25rem; }
-  .btn-primary, .btn-secondary { min-height: 44px; }
 }
 
 /* ============================================================

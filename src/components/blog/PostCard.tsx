@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import type { PostSummary } from '@/types';
 import { formatDate } from '@/lib/utils';
@@ -5,10 +7,12 @@ import { formatDate } from '@/lib/utils';
 interface PostCardProps {
   post: PostSummary;
   compact?: boolean;
+  username?: string;
 }
 
-export default function PostCard({ post, compact = false }: PostCardProps) {
+export default function PostCard({ post, compact = false, username }: PostCardProps) {
   const isNote = post.type === 'note';
+  const href = username ? `/${username}/${post.slug}` : `/${post.slug}`;
 
   return (
     <article
@@ -18,7 +22,7 @@ export default function PostCard({ post, compact = false }: PostCardProps) {
       }}
     >
       <Link
-        href={`/${post.slug}`}
+        href={href}
         style={{ display: 'block', textDecoration: 'none' }}
       >
         {/* Type badge for notes */}

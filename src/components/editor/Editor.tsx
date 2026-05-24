@@ -9,15 +9,22 @@ import TagInput from './TagInput';
 interface EditorProps {
   post?: Post;
   mode?: 'new' | 'edit';
+  username?: string;
 }
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
-type ViewMode = 'write' | 'preview' | 'split';
+type ViewMode = 'write' | 'preview';
 
 // Auto-save to localStorage
 const DRAFT_KEY = (id: string) => `draft:${id}`;
 
-export default function Editor({ post, mode = 'new' }: EditorProps) {
+interface PublishSuccess {
+  url: string;
+  shortUrl: string | null;
+  slug: string;
+}
+
+export default function Editor({ post, mode = 'new', username }: EditorProps) {
   const router = useRouter();
 
   const [title, setTitle] = useState(post?.title || '');
@@ -30,6 +37,8 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
   const [focusMode, setFocusMode] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
   const [postId, setPostId] = useState(post?.id || null);
+  const [publishSuccess, setPublishSuccess] = useState<PublishSuccess | null>(null);
+  const [needsAuth, setNeedsAuth] = useState(false);
 
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -59,6 +68,21 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
       } catch { /* ignore */ }
     }
   }, [post, postId]);
+
+  // Get short URL from v.gd
+  const getShortUrl = async (url: string): Promise<string | null> => {
+    try {
+      const res = await fetch(
+        `https://v.gd/create.php?format=json&url=${encodeURIComponent(url)}`,
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.shorturl || null;
+    } catch {
+      return null;
+    }
+  };
 
   // Auto-save logic
   const save = useCallback(async (publish = false) => {
@@ -104,20 +128,35 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
         });
       }
 
+      // Handle auth required
+      if (res.status === 401) {
+        setSaveState('idle');
+        if (publish) {
+          setNeedsAuth(true);
+        }
+        return;
+      }
+
       if (!res.ok) throw new Error('Save failed');
 
       const data = await res.json();
       if (!postId) {
         setPostId(data.id);
-        // Update URL without full navigation
-        window.history.replaceState(null, '', `/write/${data.id}`);
+        window.history.replaceState(null, '', username ? `/${username}/write/${data.id}` : `/write/${data.id}`);
       }
 
       lastSavedRef.current = curr;
       setSaveState('saved');
 
       if (publish) {
-        router.push(`/${data.slug}`);
+        const host = window.location.host;
+        const path = username ? `/${username}/${data.slug}` : `/${data.slug}`;
+        const fullUrl = `https://${host}${path}`;
+        const shortUrl = await getShortUrl(fullUrl);
+        setPublishSuccess({ url: fullUrl, shortUrl, slug: data.slug });
+        // Clear local draft on successful publish
+        localStorage.removeItem(DRAFT_KEY(postId || 'new'));
+        localStorage.removeItem(DRAFT_KEY('new'));
       }
     } catch {
       setSaveState('error');
@@ -125,7 +164,7 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
 
     // Reset save indicator after 2s
     setTimeout(() => setSaveState('idle'), 2500);
-  }, [title, content, tags, postType, series, postId, router]);
+  }, [title, content, tags, postType, series, postId, router, username]);
 
   // Auto-save every 2 seconds after changes
   useEffect(() => {
@@ -163,10 +202,101 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
   const saveLabel = saveState === 'saving'
     ? 'Saving...'
     : saveState === 'saved'
-    ? 'Saved'
+    ? '✓ Saved'
     : saveState === 'error'
-    ? 'Error'
+    ? '✗ Error'
     : 'Draft';
+
+  // Publish success modal
+  if (publishSuccess) {
+    return (
+      <div style={{
+        minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: 'var(--color-canvas)', padding: '24px',
+      }}>
+        <div style={{
+          maxWidth: 480, width: '100%', textAlign: 'center',
+          background: 'var(--color-canvas)', borderRadius: 16,
+          border: '1px solid var(--color-hairline)', padding: '48px 32px',
+          boxShadow: 'var(--shadow-2)',
+        }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>🎉</div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 300, letterSpacing: '-0.03em', marginBottom: 8 }}>
+            Published!
+          </h2>
+          <p style={{ fontSize: 14, color: 'var(--color-ink-mute)', marginBottom: 32 }}>
+            Your post is live on the internet.
+          </p>
+
+          {/* Full URL */}
+          <div style={{ marginBottom: 16 }}>
+            <p style={{ fontSize: 11, fontWeight: 400, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--color-ink-mute)', marginBottom: 8 }}>
+              Post URL
+            </p>
+            <UrlCopyBox url={publishSuccess.url} />
+          </div>
+
+          {/* Short URL */}
+          {publishSuccess.shortUrl && (
+            <div style={{ marginBottom: 32 }}>
+              <p style={{ fontSize: 11, fontWeight: 400, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--color-ink-mute)', marginBottom: 8 }}>
+                Short link (v.gd)
+              </p>
+              <UrlCopyBox url={publishSuccess.shortUrl} highlight />
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <a href={publishSuccess.url} className="btn-primary">
+              Read post →
+            </a>
+            <button className="btn-secondary" onClick={() => {
+              setPublishSuccess(null);
+              setTitle(''); setContent(''); setTags([]); setPostId(null);
+              window.history.replaceState(null, '', '/write');
+            }}>
+              Write another
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Needs auth modal
+  if (needsAuth) {
+    return (
+      <div style={{
+        minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: 'var(--color-canvas)', padding: '24px',
+      }}>
+        <div style={{
+          maxWidth: 420, width: '100%', textAlign: 'center',
+          background: 'var(--color-canvas)', borderRadius: 16,
+          border: '1px solid var(--color-hairline)', padding: '48px 32px',
+          boxShadow: 'var(--shadow-2)',
+        }}>
+          <div style={{ fontSize: 40, marginBottom: 16 }}>✍️</div>
+          <h2 style={{ fontSize: '1.375rem', fontWeight: 300, letterSpacing: '-0.03em', marginBottom: 8 }}>
+            Sign in to publish
+          </h2>
+          <p style={{ fontSize: 14, color: 'var(--color-ink-mute)', marginBottom: 32, lineHeight: 1.6 }}>
+            Your draft is saved locally. Create a free account to publish it and share with the world.
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <a href="/signup" className="btn-primary">Create free account</a>
+            <a href="/login" className="btn-secondary">Sign in</a>
+          </div>
+          <button
+            style={{ marginTop: 16, background: 'none', border: 'none', color: 'var(--color-ink-mute)', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}
+            onClick={() => setNeedsAuth(false)}
+          >
+            Keep writing
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -196,7 +326,7 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
         }}
       >
         <a
-          href="/"
+          href={username ? `/${username}/drafts` : '/'}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -243,14 +373,8 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
           ))}
         </div>
 
-        {/* View mode toggle (desktop) */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 2,
-            marginLeft: 'auto',
-          }}
-        >
+        {/* View mode toggle */}
+        <div style={{ display: 'flex', gap: 2, marginLeft: 'auto' }}>
           {(['write', 'preview'] as ViewMode[]).map(m => (
             <button
               key={m}
@@ -293,7 +417,8 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
         {/* Save state */}
         <span
           className={`save-indicator ${saveState}`}
-          style={{ marginLeft: 4 }}
+          style={{ marginLeft: 4, display: 'none' }}
+          id="save-label"
         >
           {saveLabel}
         </span>
@@ -343,8 +468,23 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
         </div>
       )}
 
+      {/* Save status bar */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        padding: '4px 16px',
+        background: 'var(--color-canvas-soft)',
+        borderBottom: '1px solid var(--color-hairline)',
+        minHeight: 28,
+      }}>
+        <span className={`save-indicator ${saveState}`} style={{ fontSize: 11 }}>
+          {saveLabel}
+        </span>
+      </div>
+
       {/* Content area */}
-      <div style={{ flex: 1, maxWidth: 720, width: '100%', margin: '0 auto', padding: '32px 24px' }}>
+      <div style={{ flex: 1, maxWidth: 720, width: '100%', margin: '0 auto', padding: '32px 24px 100px' }}>
         {viewMode === 'write' ? (
           <>
             {/* Title */}
@@ -363,7 +503,7 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
             <textarea
               ref={contentRef}
               className="editor-content"
-              placeholder={postType === 'note' ? 'Write a quick note...' : 'Start writing...'}
+              placeholder={postType === 'note' ? 'Write a quick note...' : 'Start writing... (Markdown supported)'}
               value={content}
               onChange={e => setContent(e.target.value)}
               rows={1}
@@ -398,6 +538,60 @@ export default function Editor({ post, mode = 'new' }: EditorProps) {
           Exit focus
         </button>
       )}
+    </div>
+  );
+}
+
+// URL copy box component
+function UrlCopyBox({ url, highlight = false }: { url: string; highlight?: boolean }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = () => {
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      background: highlight ? 'rgba(83,58,253,0.06)' : 'var(--color-canvas-soft)',
+      border: `1px solid ${highlight ? 'var(--color-primary-subdued)' : 'var(--color-hairline)'}`,
+      borderRadius: 8,
+      padding: '8px 12px',
+      overflow: 'hidden',
+    }}>
+      <span style={{
+        flex: 1,
+        fontSize: 13,
+        color: highlight ? 'var(--color-primary)' : 'var(--color-ink)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        fontWeight: highlight ? 400 : 300,
+      }}>
+        {url}
+      </span>
+      <button
+        onClick={copy}
+        style={{
+          flexShrink: 0,
+          background: highlight ? 'var(--color-primary)' : 'var(--color-canvas)',
+          color: highlight ? '#fff' : 'var(--color-ink-mute)',
+          border: `1px solid ${highlight ? 'var(--color-primary)' : 'var(--color-hairline)'}`,
+          borderRadius: 6,
+          padding: '4px 10px',
+          fontSize: 12,
+          cursor: 'pointer',
+          fontFamily: 'inherit',
+          transition: 'all 0.15s ease',
+        }}
+      >
+        {copied ? '✓ Copied' : 'Copy'}
+      </button>
     </div>
   );
 }

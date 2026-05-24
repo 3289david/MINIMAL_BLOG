@@ -3,10 +3,6 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   output: 'standalone',
 
-  turbopack: {
-    root: '/Users/danwoo/Documents/MINIMAL_BLOG',
-  },
-
   experimental: {
     optimizePackageImports: ['date-fns'],
   },

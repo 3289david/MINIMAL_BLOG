@@ -1,8 +1,19 @@
 export type PostStatus = 'draft' | 'published';
 export type PostType = 'post' | 'note';
 
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  passwordHash: string;
+  blogTitle: string | null;
+  bio: string | null;
+  createdAt: string;
+}
+
 export interface Post {
   id: string;
+  userId: string | null;
   title: string;
   slug: string;
   content: string;
